@@ -1,0 +1,493 @@
+diff --git a/node_modules/mapnik/lib/mapnik.js b/node_modules/mapnik/lib/mapnik.js
+index 50c4964..cb4d655 100644
+--- a/node_modules/mapnik/lib/mapnik.js
++++ b/node_modules/mapnik/lib/mapnik.js
+@@ -43,9 +43,35 @@ exports.register_default_fonts = function() {
+     }
+ };
+ 
++// sqlite.input, postgis.input and pgraster.input crash the process (heap
++// corruption) on load in the 4.5.x prebuilt binaries -- likely their
++// shared DB-connection-pool code didn't survive the N-API port cleanly.
++// Register everything else individually instead of the single
++// mapnik.register_datasources() call, which aborts partway through the
++// directory once it reaches any of the three.
++//
++// Matched by substring rather than exact filename because some Mapnik
++// builds bundle plugins together (e.g. a single postgis+pgraster.input),
++// so an exact-name list can silently miss one.
++//
++// Building mapnik from source against a real system Mapnik (see
++// scripts/build-mapnik-from-source.sh) does not have this problem -- the
++// crash is specific to the prebuilt binary's stale libstdc++ ABI -- so the
++// exclusion below only applies to the prebuilt binary. Set
++// TILEMILL_MAPNIK_FROM_SOURCE=1 after a from-source rebuild to get
++// postgis/sqlite/pgraster support.
++// See https://github.com/tilemill-project/tilemill node-upgrade notes.
++var BROKEN_INPUT_PATTERN = /sqlite|postgis|pgraster/;
++
+ exports.register_default_input_plugins = function() {
+     if (settings.paths.input_plugins) {
+-        mapnik.register_datasources(settings.paths.input_plugins);
++        var fs = require('fs');
++        fs.readdirSync(settings.paths.input_plugins).forEach(function(file) {
++            var isBroken = BROKEN_INPUT_PATTERN.test(file) && !process.env.TILEMILL_MAPNIK_FROM_SOURCE;
++            if (/\.input$/.test(file) && !isBroken) {
++                mapnik.register_datasource(path.join(settings.paths.input_plugins, file));
++            }
++        });
+     }
+ };
+ 
+diff --git a/node_modules/mapnik/src/ds_emitter.hpp b/node_modules/mapnik/src/ds_emitter.hpp
+index d0705a0..939fb21 100644
+--- a/node_modules/mapnik/src/ds_emitter.hpp
++++ b/node_modules/mapnik/src/ds_emitter.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ // mapnik
++#include <optional>
+ #include <mapnik/attribute_descriptor.hpp> // for attribute_descriptor, etc
+ #include <mapnik/datasource.hpp>           // for datasource, etc
+ #include <mapnik/feature_layer_desc.hpp>   // for layer_descriptor
+@@ -74,7 +75,7 @@ static void describe_datasource(Napi::Env env, Napi::Object description, mapnik:
+     }
+     else
+     {
+-        boost::optional<mapnik::datasource_geometry_t> geom_type = ds->get_geometry_type();
++        std::optional<mapnik::datasource_geometry_t> geom_type = ds->get_geometry_type();
+         if (geom_type)
+         {
+             mapnik::datasource_geometry_t g_type = *geom_type;
+diff --git a/node_modules/mapnik/src/mapnik_datasource.cpp b/node_modules/mapnik/src/mapnik_datasource.cpp
+index 1ff888f..6795dba 100644
+--- a/node_modules/mapnik/src/mapnik_datasource.cpp
++++ b/node_modules/mapnik/src/mapnik_datasource.cpp
+@@ -1,3 +1,4 @@
++#include "mapnik_featureset_compat.hpp"
+ #include "mapnik_datasource.hpp"
+ #include "mapnik_featureset.hpp"
+ #include "utils.hpp"
+@@ -271,7 +272,7 @@ Napi::Value Datasource::featureset(Napi::CallbackInfo const& info)
+         return env.Undefined();
+     }
+ 
+-    if (fs && mapnik::is_valid(fs))
++    if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+     {
+         Napi::Value arg = Napi::External<mapnik::featureset_ptr>::New(env, &fs);
+         Napi::Object obj = Featureset::constructor.New({arg});
+diff --git a/node_modules/mapnik/src/mapnik_featureset_compat.hpp b/node_modules/mapnik/src/mapnik_featureset_compat.hpp
+new file mode 100644
+index 0000000..8e4de03
+--- /dev/null
++++ b/node_modules/mapnik/src/mapnik_featureset_compat.hpp
+@@ -0,0 +1,38 @@
++#pragma once
++
++#include <mapnik/featureset.hpp>
++
++// Mapnik core renamed invalid_featureset/is_valid() to
++// empty_featureset/is_empty() at some point after 4.0.0, and inverted the
++// boolean sense while doing so (is_valid() true meant "not the sentinel",
++// is_empty() true means "is the sentinel"). This shim compiles against
++// either API.
++//
++// Note: the calls below are deliberately unqualified (no "mapnik::"
++// prefix) so name lookup happens via ADL on fs's type (mapnik::Featureset,
++// found through mapnik::featureset_ptr) at template-instantiation time.
++// A qualified "mapnik::is_empty(fs)" would fail to compile as soon as this
++// header is parsed against a Mapnik version that only has is_valid(),
++// since that lookup isn't dependent on the template parameter and so
++// isn't deferred -- SFINAE would never get a chance to reject it.
++namespace tilemill_mapnik_compat {
++
++template <typename T>
++inline auto is_empty_featureset(T const& fs, int) -> decltype(is_empty(fs))
++{
++    return is_empty(fs);
++}
++
++template <typename T>
++inline auto is_empty_featureset(T const& fs, long) -> decltype(!is_valid(fs))
++{
++    return !is_valid(fs);
++}
++
++template <typename T>
++inline bool is_empty_featureset(T const& fs)
++{
++    return is_empty_featureset(fs, 0);
++}
++
++} // namespace tilemill_mapnik_compat
+diff --git a/node_modules/mapnik/src/mapnik_image_from_svg.cpp b/node_modules/mapnik/src/mapnik_image_from_svg.cpp
+index 583a073..6e45eca 100644
+--- a/node_modules/mapnik/src/mapnik_image_from_svg.cpp
++++ b/node_modules/mapnik/src/mapnik_image_from_svg.cpp
+@@ -40,7 +40,7 @@ struct AsyncFromSVG : Napi::AsyncWorker
+             mapnik::svg_path_ptr marker_path(std::make_shared<mapnik::svg_storage_type>());
+             vertex_stl_adapter<svg_path_storage> stl_storage(marker_path->source());
+             svg_path_adapter svg_path(stl_storage); // NOLINT
+-            svg_converter_type svg(svg_path, marker_path->attributes());
++            svg_converter_type svg(svg_path, marker_path->svg_group());
+             svg_parser p(svg);
+             p.parse(filename_);
+             if (strict_ && !p.err_handler().error_messages().empty())
+@@ -101,7 +101,7 @@ struct AsyncFromSVG : Napi::AsyncWorker
+             mtx.scale(scale_);
+             // render the marker at the center of the marker box
+             mtx.translate(0.5 * im.width(), 0.5 * im.height());
+-            renderer_agg svg_renderer_this(svg_path, marker_path->attributes());
++            renderer_agg svg_renderer_this(svg_path, marker_path->svg_group());
+             // NOLINTNEXTLINE(clang-analyzer-optin.cplusplus.UninitializedObject)
+             svg_renderer_this.render(ras_ptr, sl, renb, mtx, opacity, bbox);
+ 
+@@ -161,7 +161,7 @@ struct AsyncFromSVGBytes : Napi::AsyncWorker
+             mapnik::svg_path_ptr marker_path(std::make_shared<mapnik::svg_storage_type>());
+             vertex_stl_adapter<svg_path_storage> stl_storage(marker_path->source());
+             svg_path_adapter svg_path(stl_storage); // NOLINT(clang-analyzer-optin.cplusplus.UninitializedObject)
+-            svg_converter_type svg(svg_path, marker_path->attributes());
++            svg_converter_type svg(svg_path, marker_path->svg_group());
+             svg_parser p(svg);
+             std::string svg_buffer(data_, dataLength_);
+             p.parse_from_string(svg_buffer);
+@@ -222,7 +222,7 @@ struct AsyncFromSVGBytes : Napi::AsyncWorker
+             mtx.scale(scale_);
+             // render the marker at the center of the marker box
+             mtx.translate(0.5 * im.width(), 0.5 * im.height());
+-            renderer_agg svg_ren(svg_path, marker_path->attributes());
++            renderer_agg svg_ren(svg_path, marker_path->svg_group());
+             svg_ren.render(ras_ptr, sl, renb, mtx, opacity, bbox); // NOLINT
+             mapnik::demultiply_alpha(im);
+             image_ = std::make_shared<mapnik::image_any>(im);
+@@ -339,7 +339,7 @@ Napi::Value Image::from_svg_sync_impl(Napi::CallbackInfo const& info, bool from_
+         mapnik::svg_path_ptr marker_path(std::make_shared<mapnik::svg_storage_type>());
+         vertex_stl_adapter<svg_path_storage> stl_storage(marker_path->source());
+         svg_path_adapter svg_path(stl_storage);
+-        svg_converter_type svg(svg_path, marker_path->attributes());
++        svg_converter_type svg(svg_path, marker_path->svg_group());
+         svg_parser p(svg);
+         if (from_file)
+         {
+@@ -423,7 +423,7 @@ Napi::Value Image::from_svg_sync_impl(Napi::CallbackInfo const& info, bool from_
+         mtx.scale(scale);
+         // render the marker at the center of the marker box
+         mtx.translate(0.5 * im.width(), 0.5 * im.height());
+-        renderer_agg svg_ren(svg_path, marker_path->attributes());
++        renderer_agg svg_ren(svg_path, marker_path->svg_group());
+         svg_ren.render(ras_ptr, sl, renb, mtx, opacity, bbox); // NOLINT
+         mapnik::demultiply_alpha(im);
+ 
+diff --git a/node_modules/mapnik/src/mapnik_image_open.cpp b/node_modules/mapnik/src/mapnik_image_open.cpp
+index af01125..f7b76e7 100644
+--- a/node_modules/mapnik/src/mapnik_image_open.cpp
++++ b/node_modules/mapnik/src/mapnik_image_open.cpp
+@@ -1,4 +1,5 @@
+ // mapnik
++#include <optional>
+ #include <mapnik/image.hpp>        // for image types
+ #include <mapnik/image_any.hpp>    // for image_any
+ #include <mapnik/image_reader.hpp> // for get_image_reader, etc
+@@ -17,7 +18,7 @@ struct AsyncOpen : Napi::AsyncWorker
+ 
+     void Execute() override
+     {
+-        boost::optional<std::string> type = mapnik::type_from_filename(filename_);
++        std::optional<std::string> type = mapnik::type_from_filename(filename_);
+         if (type)
+         {
+             std::unique_ptr<mapnik::image_reader> reader(mapnik::get_image_reader(filename_, *type));
+@@ -87,7 +88,7 @@ Napi::Value Image::openSync(Napi::CallbackInfo const& info)
+     try
+     {
+         std::string filename = info[0].As<Napi::String>();
+-        boost::optional<std::string> type = mapnik::type_from_filename(filename);
++        std::optional<std::string> type = mapnik::type_from_filename(filename);
+         if (type)
+         {
+             std::unique_ptr<mapnik::image_reader> reader(mapnik::get_image_reader(filename, *type));
+diff --git a/node_modules/mapnik/src/mapnik_map.cpp b/node_modules/mapnik/src/mapnik_map.cpp
+index f703709..f273ceb 100644
+--- a/node_modules/mapnik/src/mapnik_map.cpp
++++ b/node_modules/mapnik/src/mapnik_map.cpp
+@@ -1,3 +1,4 @@
++#include <optional>
+ #include "mapnik_map.hpp"
+ #include "utils.hpp"
+ #include "mapnik_color.hpp"   // for Color, Color::constructor
+@@ -217,7 +218,7 @@ Napi::Value Map::maximumExtent(Napi::CallbackInfo const& info)
+ {
+     Napi::Env env = info.Env();
+     Napi::EscapableHandleScope scope(env);
+-    boost::optional<mapnik::box2d<double>> const& e = map_->maximum_extent();
++    std::optional<mapnik::box2d<double>> const& e = map_->maximum_extent();
+     if (!e) return env.Undefined();
+ 
+     Napi::Array arr = Napi::Array::New(env, 4u);
+@@ -250,7 +251,7 @@ Napi::Value Map::bufferedExtent(Napi::CallbackInfo const& info)
+ {
+     Napi::Env env = info.Env();
+     Napi::EscapableHandleScope scope(env);
+-    boost::optional<mapnik::box2d<double>> const& e = map_->get_buffered_extent();
++    std::optional<mapnik::box2d<double>> const& e = map_->get_buffered_extent();
+     if (!e) return env.Undefined();
+ 
+     Napi::Array arr = Napi::Array::New(env, 4u);
+@@ -349,7 +350,7 @@ Napi::Value Map::background(Napi::CallbackInfo const& info)
+ {
+     Napi::Env env = info.Env();
+     Napi::EscapableHandleScope scope(env);
+-    boost::optional<mapnik::color> col = map_->background();
++    std::optional<mapnik::color> col = map_->background();
+     if (col)
+     {
+         Napi::Value arg = Napi::External<mapnik::color>::New(env, &(*col));
+@@ -551,7 +552,7 @@ Napi::Value Map::fontFiles(Napi::CallbackInfo const& info)
+ Napi::Value Map::fontDirectory(Napi::CallbackInfo const& info)
+ {
+     Napi::Env env = info.Env();
+-    boost::optional<std::string> const& font_dir = map_->font_directory();
++    std::optional<std::string> const& font_dir = map_->font_directory();
+     if (font_dir)
+     {
+         return Napi::String::New(env, *font_dir);
+diff --git a/node_modules/mapnik/src/mapnik_map_render.cpp b/node_modules/mapnik/src/mapnik_map_render.cpp
+index 41f659b..f7b76ac 100644
+--- a/node_modules/mapnik/src/mapnik_map_render.cpp
++++ b/node_modules/mapnik/src/mapnik_map_render.cpp
+@@ -1,3 +1,4 @@
++#include <optional>
+ #include "mapnik_map.hpp"
+ #include "mapnik_image.hpp"
+ #include "mapnik_vector_tile.hpp"
+@@ -707,7 +708,7 @@ Napi::Value Map::render(Napi::CallbackInfo const& info)
+                     return env.Undefined();
+                 }
+                 std::string image_scaling = param_val.As<Napi::String>();
+-                boost::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
++                std::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
+                 if (!method)
+                 {
+                     Napi::TypeError::New(env, "option 'image_scaling' must be a string and a valid scaling method (e.g 'bilinear')").ThrowAsJavaScriptException();
+diff --git a/node_modules/mapnik/src/mapnik_projection.cpp b/node_modules/mapnik/src/mapnik_projection.cpp
+index fd4b49b..fda8a07 100644
+--- a/node_modules/mapnik/src/mapnik_projection.cpp
++++ b/node_modules/mapnik/src/mapnik_projection.cpp
+@@ -315,7 +315,7 @@ Napi::Value ProjTransform::forward(Napi::CallbackInfo const& info)
+             {
+                 std::ostringstream s;
+                 s << "Failed to forward project "
+-                  << x << "," << y << " from " << proj_transform_->source().params() << " to " << proj_transform_->dest().params();
++                  << x << "," << y;
+                 Napi::Error::New(env, s.str().c_str()).ThrowAsJavaScriptException();
+                 return env.Undefined();
+             }
+@@ -334,7 +334,7 @@ Napi::Value ProjTransform::forward(Napi::CallbackInfo const& info)
+             {
+                 std::ostringstream s;
+                 s << "Failed to forward project "
+-                  << box << " from " << proj_transform_->source().params() << " to " << proj_transform_->dest().params();
++                  << box;
+                 Napi::Error::New(env, s.str()).ThrowAsJavaScriptException();
+                 return env.Undefined();
+             }
+@@ -385,7 +385,7 @@ Napi::Value ProjTransform::backward(Napi::CallbackInfo const& info)
+             {
+                 std::ostringstream s;
+                 s << "Failed to back project "
+-                  << x << "," << y << " from " << proj_transform_->dest().params() << " to: " << proj_transform_->source().params();
++                  << x << "," << y;
+                 Napi::Error::New(env, s.str()).ThrowAsJavaScriptException();
+                 return env.Null();
+             }
+@@ -404,7 +404,7 @@ Napi::Value ProjTransform::backward(Napi::CallbackInfo const& info)
+             {
+                 std::ostringstream s;
+                 s << "Failed to back project "
+-                  << box << " from " << proj_transform_->source().params() << " to " << proj_transform_->dest().params();
++                  << box;
+                 Napi::Error::New(env, s.str()).ThrowAsJavaScriptException();
+                 return env.Null();
+             }
+diff --git a/node_modules/mapnik/src/mapnik_vector_tile_composite.cpp b/node_modules/mapnik/src/mapnik_vector_tile_composite.cpp
+index 4072c22..c293a5d 100644
+--- a/node_modules/mapnik/src/mapnik_vector_tile_composite.cpp
++++ b/node_modules/mapnik/src/mapnik_vector_tile_composite.cpp
+@@ -1,3 +1,4 @@
++#include <optional>
+ #include "mapnik_vector_tile.hpp"
+ // mapnik-vector-tile
+ #include "vector_tile_composite.hpp"
+@@ -15,7 +16,7 @@ void _composite(tile_type target_tile,
+                 mapnik::vector_tile_impl::polygon_fill_type fill_type,
+                 double scale_denominator,
+                 bool reencode,
+-                boost::optional<mapnik::box2d<double>> const& max_extent,
++                std::optional<mapnik::box2d<double>> const& max_extent,
+                 double simplify_distance,
+                 bool process_all_rings,
+                 std::string const& image_format,
+@@ -102,7 +103,7 @@ Napi::Value VectorTile::compositeSync(Napi::CallbackInfo const& info)
+     mapnik::vector_tile_impl::polygon_fill_type fill_type = mapnik::vector_tile_impl::positive_fill;
+     double scale_denominator = 0.0;
+     bool reencode = false;
+-    boost::optional<mapnik::box2d<double>> max_extent;
++    std::optional<mapnik::box2d<double>> max_extent;
+     double simplify_distance = 0.0;
+     bool process_all_rings = false;
+     std::string image_format = "webp";
+@@ -309,7 +310,7 @@ Napi::Value VectorTile::compositeSync(Napi::CallbackInfo const& info)
+                 return env.Undefined();
+             }
+             std::string image_scaling = param_val.As<Napi::String>();
+-            boost::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
++            std::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
+             if (!method)
+             {
+                 Napi::TypeError::New(env, "option 'image_scaling' must be a string and a valid scaling method (e.g 'bilinear')")
+@@ -394,7 +395,7 @@ struct AsyncCompositeVectorTile : Napi::AsyncWorker
+                              mapnik::vector_tile_impl::polygon_fill_type fill_type,
+                              double scale_denominator,
+                              bool reencode,
+-                             boost::optional<mapnik::box2d<double>> max_extent,
++                             std::optional<mapnik::box2d<double>> max_extent,
+                              double simplify_distance,
+                              bool process_all_rings,
+                              std::string const& image_format,
+@@ -468,7 +469,7 @@ struct AsyncCompositeVectorTile : Napi::AsyncWorker
+     mapnik::vector_tile_impl::polygon_fill_type fill_type_;
+     double scale_denominator_;
+     bool reencode_;
+-    boost::optional<mapnik::box2d<double>> max_extent_;
++    std::optional<mapnik::box2d<double>> max_extent_;
+     double simplify_distance_;
+     bool process_all_rings_;
+     std::string image_format_;
+@@ -569,7 +570,7 @@ Napi::Value VectorTile::composite(Napi::CallbackInfo const& info)
+     mapnik::vector_tile_impl::polygon_fill_type fill_type = mapnik::vector_tile_impl::positive_fill;
+     double scale_denominator = 0.0;
+     bool reencode = false;
+-    boost::optional<mapnik::box2d<double>> max_extent;
++    std::optional<mapnik::box2d<double>> max_extent;
+     double simplify_distance = 0.0;
+     bool process_all_rings = false;
+     std::string image_format = "webp";
+@@ -777,7 +778,7 @@ Napi::Value VectorTile::composite(Napi::CallbackInfo const& info)
+                 return env.Undefined();
+             }
+             std::string image_scaling = param_val.As<Napi::String>();
+-            boost::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
++            std::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
+             if (!method)
+             {
+                 Napi::TypeError::New(env, "option 'image_scaling' must be a string and a valid scaling method (e.g 'bilinear')")
+diff --git a/node_modules/mapnik/src/mapnik_vector_tile_image.cpp b/node_modules/mapnik/src/mapnik_vector_tile_image.cpp
+index 702cf79..e390025 100644
+--- a/node_modules/mapnik/src/mapnik_vector_tile_image.cpp
++++ b/node_modules/mapnik/src/mapnik_vector_tile_image.cpp
+@@ -1,3 +1,4 @@
++#include <optional>
+ #include "mapnik_vector_tile.hpp"
+ #include "mapnik_image.hpp"
+ 
+@@ -94,7 +95,7 @@ Napi::Value VectorTile::addImageSync(Napi::CallbackInfo const& info)
+                 return env.Undefined();
+             }
+             std::string image_scaling = param_val.As<Napi::String>();
+-            boost::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
++            std::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
+             if (!method)
+             {
+                 Napi::TypeError::New(env, "option 'image_scaling' must be a string and a valid scaling method (e.g 'bilinear')")
+@@ -288,7 +289,7 @@ Napi::Value VectorTile::addImage(Napi::CallbackInfo const& info)
+                 return env.Undefined();
+             }
+             std::string image_scaling = param_val.As<Napi::String>();
+-            boost::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
++            std::optional<mapnik::scaling_method_e> method = mapnik::scaling_method_from_string(image_scaling);
+             if (!method)
+             {
+                 Napi::TypeError::New(env, "option 'image_scaling' must be a string and a valid scaling method (e.g 'bilinear')")
+diff --git a/node_modules/mapnik/src/mapnik_vector_tile_json.cpp b/node_modules/mapnik/src/mapnik_vector_tile_json.cpp
+index 9cbc2a1..28cf362 100644
+--- a/node_modules/mapnik/src/mapnik_vector_tile_json.cpp
++++ b/node_modules/mapnik/src/mapnik_vector_tile_json.cpp
+@@ -1,4 +1,5 @@
+ //
++#include "mapnik_featureset_compat.hpp"
+ #include "mapnik_vector_tile.hpp"
+ 
+ // mapnik
+@@ -336,7 +337,7 @@ bool layer_to_geojson(protozero::pbf_reader const& layer,
+     }
+     mapnik::featureset_ptr fs = ds.features(q);
+     bool first = true;
+-    if (fs && mapnik::is_valid(fs))
++    if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+     {
+         mapnik::feature_ptr feature;
+         while ((feature = fs->next()))
+diff --git a/node_modules/mapnik/src/mapnik_vector_tile_query.cpp b/node_modules/mapnik/src/mapnik_vector_tile_query.cpp
+index 340277e..cab38f3 100644
+--- a/node_modules/mapnik/src/mapnik_vector_tile_query.cpp
++++ b/node_modules/mapnik/src/mapnik_vector_tile_query.cpp
+@@ -1,3 +1,4 @@
++#include "mapnik_featureset_compat.hpp"
+ #include "mapnik_vector_tile.hpp"
+ #include "mapnik_feature.hpp"
+ // protozero
+@@ -202,7 +203,7 @@ std::vector<query_result> _query(mapnik::vector_tile_impl::merc_tile_ptr const&
+                 tile->y(),
+                 tile->z());
+             mapnik::featureset_ptr fs = ds->features_at_point(pt, tolerance);
+-            if (fs && mapnik::is_valid(fs))
++            if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+             {
+                 mapnik::feature_ptr feature;
+                 while ((feature = fs->next()))
+@@ -241,7 +242,7 @@ std::vector<query_result> _query(mapnik::vector_tile_impl::merc_tile_ptr const&
+                 tile->y(),
+                 tile->z());
+             mapnik::featureset_ptr fs = ds->features_at_point(pt, tolerance);
+-            if (fs && mapnik::is_valid(fs))
++            if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+             {
+                 mapnik::feature_ptr feature;
+                 while ((feature = fs->next()))
+@@ -432,7 +433,7 @@ void _queryMany(queryMany_result& result,
+     }
+     mapnik::featureset_ptr fs = ds->features(q);
+ 
+-    if (fs && mapnik::is_valid(fs))
++    if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+     {
+         mapnik::feature_ptr feature;
+         unsigned idx = 0;
+diff --git a/node_modules/mapnik/src/mapnik_vector_tile_simple_valid.cpp b/node_modules/mapnik/src/mapnik_vector_tile_simple_valid.cpp
+index 687dfaa..85aad12 100644
+--- a/node_modules/mapnik/src/mapnik_vector_tile_simple_valid.cpp
++++ b/node_modules/mapnik/src/mapnik_vector_tile_simple_valid.cpp
+@@ -1,3 +1,4 @@
++#include "mapnik_featureset_compat.hpp"
+ #include "mapnik_vector_tile.hpp"
+ 
+ #if BOOST_VERSION >= 105800
+@@ -70,7 +71,7 @@ void layer_not_simple(protozero::pbf_reader const& layer_msg,
+         q.add_property_name(item.get_name());
+     }
+     mapnik::featureset_ptr fs = ds.features(q);
+-    if (fs && mapnik::is_valid(fs))
++    if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+     {
+         mapnik::feature_ptr feature;
+         while ((feature = fs->next()))
+@@ -364,7 +365,7 @@ void layer_not_valid(protozero::pbf_reader& layer_msg,
+             q.add_property_name(item.get_name());
+         }
+         mapnik::featureset_ptr fs = ds.features(q);
+-        if (fs && mapnik::is_valid(fs))
++        if (fs && !tilemill_mapnik_compat::is_empty_featureset(fs))
+         {
+             mapnik::feature_ptr feature;
+             while ((feature = fs->next()))

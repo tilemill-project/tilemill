@@ -2,6 +2,7 @@
 /_site
 /platforms/osx/build
 /node_modules
+/.mapnik-build
 /test/fixtures/files
 npm-debug.log
 VERSION
