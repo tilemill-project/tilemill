@@ -46,7 +46,7 @@
         "jsdom": "13.2.0",
         "mapnik": "^4.5.9",
         "@mapbox/mbtiles": "^0.12.1",
-        "millstone": "file:/tmp/claude-0/-home-user-tilemill/040c8686-7970-5120-ad86-bb202c944554/scratchpad/deps/millstone",
+        "millstone": "https://github.com/tilemill-project/millstone.git#claude/node-upgrade",
         "mkdirp": "0.5.1",
         "modestmaps": "3.3.5",
         "optimist": "0.6.1",
