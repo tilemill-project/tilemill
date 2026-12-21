@@ -59,25 +59,14 @@ Docker hosted volumes are used for the containers, hence if you want to use sqli
 
 ### PostGIS, SQLite and PGRaster support
 
-A plain `npm install` uses `mapnik`'s prebuilt native binaries. Those
-prebuilt binaries crash on startup as soon as the `postgis`, `sqlite` or
-`pgraster` datasource plugins are loaded (a libstdc++ ABI mismatch baked
-into that specific build) -- `patches/mapnik+4.5.9.patch` works around it
-by not registering those three plugins, so the rest of TileMill keeps
-working out of the box.
-
-If you need postgis, sqlite or pgraster support, build `mapnik` from
-source against a real, current Mapnik install instead:
-
-    brew install mapnik        # or another Mapnik >= 4.0 install
-    ./scripts/build-mapnik-from-source.sh
-    TILEMILL_MAPNIK_FROM_SOURCE=1 npm start
-
-This has been validated against Mapnik 4.3.1 (the version Homebrew's
-`mapnik` formula currently builds), against real PostgreSQL+PostGIS,
-SQLite and raster data. A system Mapnik older than 4.0 will not work: the
-patches assume the `std::optional`-based API Mapnik moved to in its 4.x
-series.
+A plain `npm install` works out of the box, including postgis, sqlite and
+pgraster datasources -- no extra setup needed. This depends on
+[`@mapnik/mapnik`](https://www.npmjs.com/package/@mapnik/mapnik) (installed
+under the name `mapnik`, via npm's package-alias syntax in `package.json`),
+the actively-maintained successor to the old, now-unsupported `mapnik` npm
+package, which ships prebuilt binaries for Linux and macOS (both Intel and
+Apple Silicon) directly in the package -- no separate binary download, and
+nothing to compile.
 
 # Build Status, Running Tests, Updating Documentation
 
