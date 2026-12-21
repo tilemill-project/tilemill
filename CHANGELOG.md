@@ -2,6 +2,14 @@
 
 A summary of changes to TileMill can be found in the [TileMill Documentation Upgrade Notes](https://tilemill-project.github.io/tilemill/docs/upgrade/). Detailed dev notes about changes can be found below.
 
+## [v2.0.0] - 2026-12-21
+
+- Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).
+- Replaced the abandoned `mapnik` npm package with [`@mapnik/mapnik`](https://www.npmjs.com/package/@mapnik/mapnik), the actively-maintained successor. Fixes postgis, sqlite, and pgraster datasources, which crashed on load under the old package's prebuilt binaries, and fixes installation on Apple Silicon Macs, which the old package never published a binary for.
+- Updated the `millstone` dependency to v0.7.1, replacing its own abandoned native `zipfile` and `srs` dependencies with pure-JS equivalents.
+- Updated `sqlite3` and `@mapbox/mbtiles` to current versions.
+- Fixed a startup crash in Carto's Mapnik version check, and in the optional anonymous usage beacon, both exposed by the Node.js upgrade.
+
 ## [v1.2.0] - 2026-08-30
 
 - Added a Postgres Management window for working with OSM data: fetch OSM data from Overpass API and import into Postgres database, select local .osm or .osm.pbf file to import into Postgres database, view and manage local Postgres Server.
