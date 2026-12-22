@@ -1,15 +1,14 @@
 # Build Stage
-FROM node:8.15 AS BUILD
+FROM node:22 AS BUILD
 
 WORKDIR /usr/src/app
 # Copy content of git repo to container
-COPY ./package.json /usr/src/app/
-COPY ./package-lock.json /usr/src/app/
+COPY . /usr/src/app/
 
-RUN npm install --only=production && npm prune --production
+RUN npm install --omit=dev && npm prune --omit=dev
 
 # Production Stage
-FROM node:8.15-slim
+FROM node:22-slim
 
 # Copy tilemill and node modules to new container
 WORKDIR /usr/src/app

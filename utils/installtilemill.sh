@@ -22,7 +22,7 @@ esac
 
 # Initialize global variables.
 NVM_VER="v0.34.0"                # Version of NVM that will be installed if no version is present.
-NODE_VER="lts/carbon"            # Version of Node that will be installed.
+NODE_VER="20"                    # Version of Node that will be installed.
 VERSION=""                       # Variable used to hold the desired version.
 # Set the versions that will be supported by this script (anything >= v1.0.0).
 for v in $(git tag -l | grep "^v" | grep -v "^v0")
