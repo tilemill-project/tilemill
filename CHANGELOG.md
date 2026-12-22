@@ -6,9 +6,11 @@ A summary of changes to TileMill can be found in the [TileMill Documentation Upg
 
 - Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).
 - Replaced the abandoned `mapnik` npm package with [`@mapnik/mapnik`](https://www.npmjs.com/package/@mapnik/mapnik), the actively-maintained successor. Fixes postgis, sqlite, and pgraster datasources, which crashed on load under the old package's prebuilt binaries, and fixes installation on Apple Silicon Macs, which the old package never published a binary for.
-- Updated the `millstone` dependency to v0.7.1, replacing its own abandoned native `zipfile` and `srs` dependencies with pure-JS equivalents.
+- Updated the `millstone` dependency, replacing its own abandoned native `zipfile` and `srs` dependencies with pure-JS equivalents. Also fixes a couple of issues the newer, bundled GDAL exposed: loading a plain GeoJSON file with no (now-deprecated, RFC 7946-dropped) `crs` member, and a GeoJSON layer whose Datasource had a `layer` name saved by an older install (GDAL's default layer name for a GeoJSON file has changed across versions).
 - Updated `sqlite3` and `@mapbox/mbtiles` to current versions.
 - Fixed a startup crash in Carto's Mapnik version check, and in the optional anonymous usage beacon, both exposed by the Node.js upgrade.
+- Fixed Carto generating invalid Mapnik XML for a layer whose `srs` contains a `"` (e.g. a WKT definition read from a shapefile's `.prj` file) -- Carto's own XML serialization never escaped attribute values. Now depends on the [tilemill-project/carto](https://github.com/tilemill-project/carto) fork, which carries the fix, since upstream `mapbox/carto` is archived and read-only.
+- Fixed saving an edited layer (Layers modal > Edit > Save) reintroducing the same stale GeoJSON `layer` name issue above, even after millstone's own fix.
 
 ## [v1.2.0] - 2026-08-30
 
