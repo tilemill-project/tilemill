@@ -51,8 +51,17 @@ models.Datasource.prototype.sync = function(method, model, success, error) {
                 });
 
             // Millstone used to set layer_by_index in all cases, but now we can do better
-            // when saving.
-            if (Object.keys(mml.Layer[0].Datasource).indexOf('layer_by_index') > -1) {
+            // when saving -- except for plain GeoJSON, which always has exactly one OGR
+            // layer, so a name is never more correct than the index millstone already
+            // picked for it. The defaults() call above can reintroduce a stale `layer`
+            // name here (from whatever `options` -- the client's current form values --
+            // still carries from before millstone corrected it in memory above), since
+            // GDAL's default layer name for a GeoJSON file has changed across versions
+            // (see millstone's own handling of this same issue).
+            var datasourceExt = path.extname(mml.Layer[0].Datasource.file || '').toLowerCase();
+            if (datasourceExt === '.geojson' || datasourceExt === '.json') {
+                delete mml.Layer[0].Datasource.layer;
+            } else if (Object.keys(mml.Layer[0].Datasource).indexOf('layer_by_index') > -1) {
                 delete mml.Layer[0].Datasource.layer_by_index;
             }
 
