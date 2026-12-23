@@ -102,8 +102,14 @@ view.prototype.events = {
     'click .button.dropdown': 'dropdown',
     'click .toggler a': 'toggler',
     'click a.restart': 'restart',
+    'click .update-banner .dismiss': 'dismissUpdate',
     'keydown': 'keydown'
 };
+
+// Key used to remember (per-browser) which update version's banner the
+// user has already dismissed, so it stays dismissed until a further
+// release ships rather than reappearing on every page load.
+var DISMISSED_UPDATE_KEY = 'tilemill-dismissed-update';
 
 view.prototype.initialize = function() {
     _(this).bindAll(
@@ -114,8 +120,17 @@ view.prototype.initialize = function() {
         'drawerClose',
         'toggler',
         'keydown',
-        'dropdown'
+        'dropdown',
+        'dismissUpdate',
+        'renderUpdateStatus',
+        'refreshUpdateStatus'
     );
+    this.renderUpdateStatus();
+    // Long-running sessions should notice a newer release without needing
+    // a full reload -- the server already recomputes abilities.updates in
+    // the background, so just re-fetch the (dynamically served) abilities
+    // script periodically and re-render from it.
+    setInterval(this.refreshUpdateStatus, 30 * 60 * 1000);
 };
 
 view.prototype.unload = function() {
@@ -225,6 +240,53 @@ view.prototype.dropdown = function(ev) {
         $(app).unbind('click', collapse);
         target.children('.menu').bind('click', collapse);
     }
+};
+
+view.prototype.renderUpdateStatus = function() {
+    var updates = window.abilities && window.abilities.updates;
+    var badge = this.$('.update-badge');
+    var banner = this.$('#update-banner');
+
+    if (!updates || !updates.available) {
+        badge.removeClass('show');
+        banner.removeClass('active');
+        $('body').removeClass('has-update-banner');
+        return;
+    }
+
+    // Note: deliberately "show", not "active" -- the badge lives inside
+    // .bleed, and several views clear ".bleed .active" on render to toggle
+    // which nav icon is highlighted, which would otherwise wipe this too.
+    badge.addClass('show');
+
+    var dismissed = null;
+    try { dismissed = window.localStorage.getItem(DISMISSED_UPDATE_KEY); } catch (e) {}
+    if (dismissed === updates.latest) {
+        banner.removeClass('active');
+        $('body').removeClass('has-update-banner');
+        return;
+    }
+
+    banner.find('.message').html(
+        'TileMill v' + updates.latest + ' is available &mdash; you\'re running v' + updates.current + '. ' +
+        '<a href="' + updates.url + '" target="_blank">View release</a>'
+    );
+    banner.addClass('active');
+    $('body').addClass('has-update-banner');
+};
+
+view.prototype.refreshUpdateStatus = function() {
+    $.getScript('/assets/tilemill/js/abilities.js').done(this.renderUpdateStatus);
+};
+
+view.prototype.dismissUpdate = function(ev) {
+    var updates = window.abilities && window.abilities.updates;
+    try {
+        if (updates) window.localStorage.setItem(DISMISSED_UPDATE_KEY, updates.latest);
+    } catch (e) {}
+    this.$('#update-banner').removeClass('active');
+    $('body').removeClass('has-update-banner');
+    return false;
 };
 
 view.prototype.restart = function(ev) {

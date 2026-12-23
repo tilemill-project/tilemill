@@ -47,6 +47,17 @@
       Check this to see more output in your logs about what TileMill processes are doing
     </div>
   </li>
+  <li>
+    <label for='updates'>Updates</label>
+    <input type='checkbox' name='updates' <% if (get('updates')) %>checked='checked'<% ; %> /> Check for new releases
+    <div class='description'>
+      Periodically check GitHub for a newer TileMill release and let you know when one's available.
+      <% if (window.abilities.updates && window.abilities.updates.available) { %>
+        <br/><strong>Update available: v<%= window.abilities.updates.latest %></strong> &mdash;
+        <a target='_blank' href='<%= window.abilities.updates.url %>'>View release</a>
+      <% } %>
+    </div>
+  </li>
   <li class='buttons'>
     <input type='submit' value='Saved' class='disabled' />
   </li>

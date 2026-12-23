@@ -13,13 +13,18 @@
 </head>
 <body>
 
+<div id='update-banner' class='update-banner'>
+  <span class='message'></span>
+  <a href='#' class='dismiss' title='Dismiss'>&times;</a>
+</div>
+
 <div class='bleed'>
   <a class='editor disabled'><span class='icon i30 editor'></span>Editor</a>
   <a class='projects' href='#/'><span class='icon i30 projects'></span>Projects</a>
   <a class='manual' href='#/manual'><span class='icon i30 manual'></span>Manual</a>
   <!-- models.Plugin/Plugins are not defined; page is non-functional -->
   <!-- <a class='plugins' href='#/plugins'><span class='icon i30 plugins'></span>Plugins</a> -->
-  <a class='settings' href='#/settings'><span class='icon i30 settings'></span>Settings</a>
+  <a class='settings' href='#/settings'><span class='icon i30 settings'></span>Settings<span class='update-badge' title='Update available'></span></a>
   <a class='postgres' href='#/postgres'><span class='icon i30 postgres'></span>Postgres</a>
 </div>
 

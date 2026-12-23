@@ -15,6 +15,7 @@ var semver = require('semver');
 var os = require('os');
 var crypto = require('crypto');
 var stats = require('../lib/stats');
+var updateCheck = require('../lib/update-check');
 // node v6 -> v8 compatibility
 var existsSync = require('fs').existsSync || require('path').existsSync;
 
@@ -153,6 +154,7 @@ command.prototype.bootstrap = function(plugin, callback) {
     };
 
     stats.report(settings, Bones.plugin.abilities);
+    updateCheck.schedule(settings, Bones.plugin.abilities);
 
     var configDir = path.join(process.env.HOME, '.tilemill');
     if (!existsSync(configDir)) {

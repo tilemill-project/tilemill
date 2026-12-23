@@ -8,5 +8,6 @@
     "host": false,
     "listenHost": "127.0.0.1",
     "server": true,
-    "verbose": "on"
+    "verbose": "on",
+    "updates": true
 }

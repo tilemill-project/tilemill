@@ -373,6 +373,55 @@ small { font-size:11px; }
 
 .bleed a.active .i30 { opacity:1; }
 
+.bleed a .update-badge {
+  display:none;
+  position:absolute;
+  top:3px;
+  right:13px;
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#e3453a;
+  box-shadow:0px 0px 0px 1.5px #444;
+  }
+
+.bleed a .update-badge.show { display:block; }
+
+.update-banner {
+  display:none;
+  position:fixed;
+  top:0px;
+  left:60px;
+  right:0px;
+  z-index:20;
+  background:#eaf6ea;
+  border-bottom:1px solid #bfe3bf;
+  color:#2a6b2a;
+  font-size:12px;
+  padding:7px 14px;
+  }
+
+.update-banner.active { display:block; }
+
+.update-banner a {
+  color:#1c5aa8;
+  text-decoration:none;
+  font-weight:bold;
+  }
+
+.update-banner .dismiss {
+  float:right;
+  color:#2a6b2a;
+  font-weight:bold;
+  opacity:0.6;
+  text-decoration:none;
+  }
+
+.update-banner .dismiss:hover { opacity:1; }
+
+body.has-update-banner .bleed,
+body.has-update-banner #page { top:32px; }
+
 .bleed a small { display:none; }
 .bleed a:hover small {
   margin:5px;
