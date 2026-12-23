@@ -5,10 +5,7 @@ source ${HOME}/.bash_profile
 
 info=`tput setaf 6`;error=`tput setaf 1`;success=`tput setaf 2`;reset=`tput sgr0` # Colors for text
 
-# Check Node version is in the supported range rather than forcing one via nvm,
-# since nvm's "Node 20" can resolve to a mismatched-architecture build (e.g. an
-# x64 install running under Rosetta on Apple Silicon) instead of whatever the
-# user's shell already has active.
+# Check Node version is in the supported range rather than forcing one via nvm
 if ! command -v node >/dev/null 2>&1; then
     echo "${error}Warning: could not find Node.js on your PATH. TileMill requires Node 20-24.${reset}"
 else
