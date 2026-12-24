@@ -2,6 +2,11 @@
 
 A summary of changes to TileMill can be found in the [TileMill Documentation Upgrade Notes](https://tilemill-project.github.io/tilemill/docs/upgrade/). Detailed dev notes about changes can be found below.
 
+## Unreleased
+
+- Fixed MBTiles exports run from the command line crashing on current Node, both on their first progress report and when recording a tile that failed to export.
+- Updated the `tilelive` dependency to v5.14.2, which fixes any export longer than a minute crashing on current Node.
+
 ## [v2.0.0] - 2026-12-21
 
 - Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).

@@ -558,7 +558,9 @@ command.prototype.tilelive = function (project, callback) {
 
             task.on('error', function(err, tile) {
                 console.warn('\r\033[K' + tile.toString() + ': ' + err.message);
-                fs.write(fd, JSON.stringify(tile) + '\n');
+                fs.write(fd, JSON.stringify(tile) + '\n', function(err) {
+                    if (err) console.warn('Unable to write to ' + errorfile + ': ' + err.message);
+                });
                 report(task.stats.snapshot());
             });
 
@@ -600,7 +602,7 @@ command.prototype.tilelive = function (project, callback) {
             });
 
             if (!cmd.opts.quiet) {
-                util.print(formatString('\r\033[K[%s] Part(%s/%s) %s%% %s/%s @ %s/s | %s left | ✓ %s ■ %s □ %s fail %s',
+                process.stdout.write(formatString('\r\033[K[%s] Part(%s/%s) %s%% %s/%s @ %s/s | %s left | ✓ %s ■ %s □ %s fail %s',
                     formatDuration(stats.date - task.started),
                     bboxIndex + 1,
                     bboxes.length,

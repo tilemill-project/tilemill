@@ -1,6 +1,9 @@
 var assert = require('assert');
 var fs = require('fs');
+var os = require('os');
 var path = require('path');
+var execFile = require('child_process').execFile;
+var sqlite3 = require('sqlite3');
 var core;
 var tile;
 
@@ -163,6 +166,35 @@ it('GET should find no export jobs', function(done) {
     }, { status: 200 }, function(res) {
         assert.deepEqual([], JSON.parse(res.body));
         done();
+    });
+});
+
+it('should export mbtiles from the command line, reporting progress', function(done) {
+    var root = path.resolve(__dirname + '/..');
+    var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tilemill-'));
+    var file = path.join(dir, 'cli.mbtiles');
+    execFile(process.execPath, [
+        path.join(root, 'index.js'), 'export', 'demo_01', file,
+        '--files=' + path.join(root, 'test/fixtures/files'),
+        '--bbox=-29.5642,31.8402,42.1545,71.9245',
+        '--minzoom=0',
+        '--maxzoom=2'
+    ], { cwd: root }, function(err, stdout, stderr) {
+        // A crashed export can still exit with 0, so check what it wrote.
+        if (err) return done(err);
+        assert.ok(/100\.0000%/.test(stdout), stdout + stderr);
+        assert.ok(/finished/.test(stderr), stdout + stderr);
+        var db = new sqlite3.Database(file, sqlite3.OPEN_READONLY, function(err) {
+            if (err) return done(err);
+            db.get('SELECT COUNT(*) AS count FROM tiles', function(err, row) {
+                if (err) return done(err);
+                assert.ok(row.count > 0);
+                db.close(function(err) {
+                    fs.rmSync(dir, { recursive: true, force: true });
+                    done(err);
+                });
+            });
+        });
     });
 });
 
