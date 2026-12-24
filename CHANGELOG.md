@@ -5,6 +5,7 @@ A summary of changes to TileMill can be found in the [TileMill Documentation Upg
 ## Unreleased
 
 - Fixed MBTiles exports run from the command line crashing on current Node, both on their first progress report and when recording a tile that failed to export.
+- Updated the `tilelive` dependency to v5.14.2, which fixes any export longer than a minute crashing on current Node.
 
 ## [v2.0.0] - 2026-12-21
 

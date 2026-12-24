@@ -57,7 +57,7 @@
         "@mapbox/sphericalmercator": "1.1.0",
         "sqlite3": "^5.1.7",
         "step": "1.0.0",
-        "tilelive": "https://github.com/tilemill-project/tilelive.git#v5.14.1",
+        "tilelive": "https://github.com/tilemill-project/tilelive.git#v5.14.2",
         "@mapbox/tilelive-mapnik": "1.0.0",
         "underscore": "1.9.1",
         "wax": "https://github.com/tilemill-project/wax.git#v6.4.4",
