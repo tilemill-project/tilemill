@@ -2,6 +2,10 @@
 
 A summary of changes to TileMill can be found in the [TileMill Documentation Upgrade Notes](https://tilemill-project.github.io/tilemill/docs/upgrade/). Detailed dev notes about changes can be found below.
 
+## Unreleased
+
+- Fixed fetching OSM data, which Overpass now refuses unless the request says which program sent it. A failed or empty download also no longer replaces the data already in the database.
+
 ## [v2.0.0] - 2026-12-21
 
 - Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).

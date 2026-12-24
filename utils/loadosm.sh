@@ -624,12 +624,19 @@ if [ "${DOWNLOAD_DATA}" == "true" ]; then
   echo "${info}$0: Downloading the file ${MAPDATA_DIR}${OSM_FILE} from ${DOWNLOAD_URL}...${reset}"
   echo "${info}----------------------------------------------------------------------${reset}"
   if [ -n "${OVERPASS_QUERY}" ]; then
-    curl -L --data-urlencode "data=${OVERPASS_QUERY}" "${DOWNLOAD_URL}" > "${MAPDATA_DIR}/${OSM_FILE}"
+    # Overpass refuses requests with curl's default user agent (406 Not Acceptable).
+    curl -L --fail --user-agent "TileMill" --data-urlencode "data=${OVERPASS_QUERY}" "${DOWNLOAD_URL}" > "${MAPDATA_DIR}/${OSM_FILE}"
   else
-    curl -L "${DOWNLOAD_URL}" > "${MAPDATA_DIR}/${OSM_FILE}"
+    curl -L --fail "${DOWNLOAD_URL}" > "${MAPDATA_DIR}/${OSM_FILE}"
   fi
   if [ $? != 0 ]; then
     echo "${error}Error: Download of file failed. Command:${reset} curl -L \"${DOWNLOAD_URL}\" > ${MAPDATA_DIR}/${OSM_FILE}"; exit 1
+  fi
+
+  # Overpass can also report an error in a successful response. Stop here if there is no map
+  # data, since loading replaces everything that is already in the database.
+  if [ -n "${OVERPASS_QUERY}" ] && ! grep -q "<node " "${MAPDATA_DIR}/${OSM_FILE}"; then
+    echo "${error}Error: No OSM data in the downloaded file ${MAPDATA_DIR}/${OSM_FILE}. The database was not changed.${reset}"; exit 1
   fi
 fi
 
