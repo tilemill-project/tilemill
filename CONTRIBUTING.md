@@ -6,7 +6,7 @@
 - Update CHANGELOG.md for any user-facing change.
 - Describe what changed and why in the PR description.
 
-There is currently no CI running against PRs, so the test suite result you report is what reviewers go by.
+GitHub Actions runs the test suite on every PR.
 
 # Running tests
 
