@@ -541,6 +541,23 @@ models.Project.getLocalizationInFlight = function(id) {
     return null;
 };
 
+// Mapnik gives all layers with the same PostGIS connection settings one shared
+// connection pool, limited to 10 by default. Rendering uses one connection per
+// libuv thread (UV_THREADPOOL_SIZE, set in index.js to 1.5 * cpus), so on
+// machines with more than 6 cores the pool runs out and tiles fail with
+// "Postgis Plugin: Null connection". Raise max_size to cover every thread, plus
+// one for datasource inspection on the main thread. Only call this on a
+// localized copy of the MML, so the value is never saved to project.mml.
+function ensurePostgisPoolSize(mml) {
+    var size = (+process.env.UV_THREADPOOL_SIZE || 4) + 1;
+    if (size <= 10) return;
+    (mml.Layer || []).forEach(function(l) {
+        var ds = l.Datasource;
+        if (!ds || ds.type !== 'postgis') return;
+        if (!(+ds.max_size >= size)) ds.max_size = size;
+    });
+}
+
 // Localizes an MML file and compiles the stylesheet for use in tilelive-mapnik.
 models.Project.prototype.localize = function(mml, callback) {
     var model = this;
@@ -602,6 +619,7 @@ models.Project.prototype.localize = function(mml, callback) {
         }
 
         localizedCache[key].debug.localize = (+new Date) - localizeTime + 'ms';
+        ensurePostgisPoolSize(localized);
         localizedCache[key].mml = localized;
 
         compileTime = (+new Date);

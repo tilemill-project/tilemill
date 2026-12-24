@@ -2,6 +2,10 @@
 
 A summary of changes to TileMill can be found in the [TileMill Documentation Upgrade Notes](https://tilemill-project.github.io/tilemill/docs/upgrade/). Detailed dev notes about changes can be found below.
 
+## Unreleased
+
+- Fixed tiles failing with "Postgis Plugin: Null connection" on machines with more than 6 cores, by sizing the PostGIS connection pool to match the number of render threads.
+
 ## [v2.0.0] - 2026-12-21
 
 - Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).
