@@ -1,24 +1,17 @@
-# Build Status
+# Pull requests
 
-### Key modules
+- Fork the repo and branch off `master`.
+- Keep a PR focused on one change; split unrelated fixes into separate PRs.
+- Add or update tests for any behavior change, and run the test suite (below) before opening the PR.
+- Update CHANGELOG.md for any user-facing change.
+- Describe what changed and why in the PR description.
 
-[![Build Status](https://secure.travis-ci.org/mapbox/tilemill.png)](https://travis-ci.org/mapbox/tilemill)
-[![Build status](https://ci.appveyor.com/api/projects/status/hw3rqpyd7bj0cb03?svg=true)](https://ci.appveyor.com/project/Mapbox/tilemill)
-[![Dependencies](https://david-dm.org/mapbox/tilemill.png)](https://david-dm.org/mapbox/tilemill)
-- mapnik - [![Build Status](https://secure.travis-ci.org/mapnik/mapnik.png?branch=2.3.x)](https://travis-ci.org/mapnik/mapnik)
-- node-mapnik - [![Build Status](https://secure.travis-ci.org/mapnik/node-mapnik.png)](https://travis-ci.org/mapnik/node-mapnik)
-- carto - [![Build Status](https://secure.travis-ci.org/mapbox/carto.png)](http://travis-ci.org/mapbox/carto)
-- tilelive - TBD
-- tilelive-mapnik - [![Build Status](https://secure.travis-ci.org/mapbox/tilelive-mapnik.png)](https://travis-ci.org/mapbox/tilelive-mapnik)
-- millstone - TBD
-- node-mbtiles - [![Build Status](https://secure.travis-ci.org/mapbox/node-mbtiles.png)](http://travis-ci.org/mapbox/node-mbtiles)
-- node-sqlite3 - [![Build Status](https://secure.travis-ci.org/mapbox/node-sqlite3.png)](http://travis-ci.org/mapbox/node-sqlite3)
+There is currently no CI running against PRs, so the test suite result you report is what reviewers go by.
 
 # Running tests
 
-Install mocha and run the tests
+Run the tests with
 
-    npm install mocha
     npm test
 
 Note: the tests require a running postgres server and a postgis enabled

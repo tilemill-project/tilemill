@@ -5,13 +5,16 @@ A summary of changes to TileMill can be found in the [TileMill Documentation Upg
 ## [v2.0.0] - 2026-12-21
 
 - Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).
+- Updated the forked `bones` and `tilelive` dependencies to declare support for modern Node.js, clearing spurious `EBADENGINE` warnings on install.
 - Replaced the abandoned `mapnik` npm package with [`@mapnik/mapnik`](https://www.npmjs.com/package/@mapnik/mapnik), the actively-maintained successor. Fixes postgis, sqlite, and pgraster datasources, which crashed on load under the old package's prebuilt binaries, and fixes installation on Apple Silicon Macs, which the old package never published a binary for.
 - Updated the `millstone` dependency, replacing its own abandoned native `zipfile` and `srs` dependencies with pure-JS equivalents. Also fixes a couple of issues the newer, bundled GDAL exposed: loading a plain GeoJSON file with no (now-deprecated, RFC 7946-dropped) `crs` member, and a GeoJSON layer whose Datasource had a `layer` name saved by an older install (GDAL's default layer name for a GeoJSON file has changed across versions).
 - Updated `sqlite3` and `@mapbox/mbtiles` to current versions.
+- Re-enabled the anonymous System Profile beacon via Google Analytics 4, after Google retired the classic GA account it previously reported to.
 - Fixed a startup crash in Carto's Mapnik version check, and in the optional anonymous usage beacon, both exposed by the Node.js upgrade.
 - Fixed Carto generating invalid Mapnik XML for a layer whose `srs` contains a `"` (e.g. a WKT definition read from a shapefile's `.prj` file) -- Carto's own XML serialization never escaped attribute values. Now depends on the [tilemill-project/carto](https://github.com/tilemill-project/carto) fork, which carries the fix, since upstream `mapbox/carto` is archived and read-only.
 - Fixed saving an edited layer (Layers modal > Edit > Save) reintroducing the same stale GeoJSON `layer` name issue above, even after millstone's own fix.
 - Replaced `tilemill.sh`'s forced `nvm use 20` with a Node version check that only warns outside the 20-24 range. The forced switch could silently resolve to a mismatched-architecture Node build (e.g. an x64 install running under Rosetta on Apple Silicon), pointing native module resolution at the wrong platform and crashing on startup.
+- Added a "Check for new releases" option to Settings, on by default. When enabled, TileMill periodically checks GitHub for a newer release and shows a dismissible banner and a badge on the Settings nav icon; it also logs to the console at startup, for headless/server-only runs.
 
 ## [v1.2.0] - 2026-08-30
 
