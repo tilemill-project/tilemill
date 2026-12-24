@@ -2,6 +2,11 @@
 
 A summary of changes to TileMill can be found in the [TileMill Documentation Upgrade Notes](https://tilemill-project.github.io/tilemill/docs/upgrade/). Detailed dev notes about changes can be found below.
 
+## Unreleased
+
+- Fixed the anonymous usage report and the check for new releases sending the install's git remote as is when it isn't on GitHub, which could include a local path or a private server's address.
+- Fixed the usage report and the check for new releases ending the process on an unrelated error that another handler was there to deal with. One failing test could stop the whole test run.
+
 ## [v2.0.0] - 2026-12-21
 
 - Upgraded to modern Node.js, tested on Node 20, 22, and 24 LTS (previously required the long-unsupported Node 8).
