@@ -6,7 +6,7 @@ var count_module = function(name,callback) {
     exec(cmd,
         function (error, stdout, stderr) {
             // Added check to remove deduped results.  CJS 1/24/19
-            var pattern = new RegExp(name+'@\\d+.\\d+.\\d+\\s+\\\n','g')
+            var pattern = new RegExp(' '+name+'@(npm:\\S+@)?\\d+\\.\\d+\\.\\d+(?! deduped| ?\\d)','g')
             var match = stdout.match(pattern);
             if (!match) {
                 return callback(null,0);

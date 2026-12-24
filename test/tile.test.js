@@ -30,7 +30,9 @@ it ('should 200 (tile) for existing project', function(done) {
         { url: '/tile/demo_01/2/2/1.png', encoding: 'binary' },
         { status: 200 },
         function(res) {
-            assert.equal(res.body.length, 7983);
+            // The exact size depends on the platform. A blank tile is far smaller.
+            assert.equal(res.body.slice(1, 4), 'PNG');
+            assert.ok(res.body.length > 5000, 'tile looks blank: ' + res.body.length + ' bytes');
             done();
         }
     );
