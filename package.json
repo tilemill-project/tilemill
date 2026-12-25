@@ -59,7 +59,7 @@
         "step": "1.0.0",
         "tilelive": "https://github.com/tilemill-project/tilelive.git#v5.14.1",
         "@mapbox/tilelive-mapnik": "1.0.0",
-        "underscore": "1.9.1",
+        "underscore": "1.13.8",
         "wax": "https://github.com/tilemill-project/wax.git#v6.4.4",
         "xmlhttprequest": "1.8.0"
     },
